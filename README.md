@@ -3,7 +3,7 @@
 **Paste a Solana token mint → a transparent rug-risk score that shows its work.**
 
 Built for the **Long Tail: CoinGecko API Hackathon on Solana** (Superteam Earn),
-track: **Analytics / Data & Media**.
+track: **Trading & Financial Markets**.
 
 - **Live demo:** https://wenwijaya.github.io/long-tail-rug-radar/
 - **Repo:** https://github.com/wenwijaya/long-tail-rug-radar

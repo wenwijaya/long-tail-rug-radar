@@ -7,7 +7,7 @@ Deadline: Wed 16 Dec 2026, 06:59 WIB.
 
 **Title:** Long-Tail Rug Radar — a Solana token risk score that shows its work
 
-**Track:** Analytics / Data & Media
+**Track:** Trading & Financial Markets
 
 **Live demo:** https://wenwijaya.github.io/long-tail-rug-radar/
 
@@ -15,7 +15,7 @@ Deadline: Wed 16 Dec 2026, 06:59 WIB.
 
 **Demo video (≤3 min):** [PASTE VIDEO LINK]
 
-**Superteam profile:** [PASTE PROFILE URL]
+**Superteam profile:** https://superteam.fun/earn/t/wenwijaya (@wenwijaya)
 
 **Screenshots:** screenshots/01-bonk-scan.png and screenshots/02-usdc-control.png in the repo
 
