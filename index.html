@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Long-Tail Rug Radar — Solana token risk, explained</title>
+<meta name="description" content="Paste a Solana mint. CoinGecko on-chain pool data + Solana RPC holder/authority checks become a transparent, explained risk score.">
+<style>
+:root{--bg:#0b0f14;--card:#131a22;--card2:#182230;--line:#243142;--tx:#e8eef5;--mut:#93a5b8;--acc:#8dc647;--warn:#f5b544;--bad:#f0564f;--good:#3ecf8e;--blue:#4da3ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+a{color:var(--blue)} .wrap{max-width:1080px;margin:0 auto;padding:24px 16px 64px}
+header{display:flex;gap:14px;align-items:center;flex-wrap:wrap} .logo{font-size:38px}
+h1{margin:0;font-size:30px} .sub{color:var(--mut);margin:2px 0 0}
+.badge{display:inline-block;padding:2px 10px;border:1px solid var(--line);border-radius:99px;font-size:12.5px;color:var(--mut)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-top:16px}
+.row{display:flex;gap:10px;flex-wrap:wrap} input{flex:1;min-width:240px;background:var(--card2);border:1px solid var(--line);color:var(--tx);border-radius:10px;padding:12px;font-size:15px}
+button{background:var(--acc);color:#0b1405;border:0;border-radius:10px;padding:12px 20px;font-weight:700;cursor:pointer;font-size:15px}
+button.ghost{background:var(--card2);color:var(--tx);border:1px solid var(--line);font-weight:600;padding:8px 14px}
+button:disabled{opacity:.5;cursor:wait}
+.presets{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:14px}
+.stat{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:12px}
+.stat .k{font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em}.stat .v{font-size:20px;font-weight:700;margin-top:2px;word-break:break-all}
+.scorewrap{display:flex;gap:22px;flex-wrap:wrap;align-items:center}
+.gauge{width:170px;height:170px;border-radius:50%;display:grid;place-items:center;flex:none}
+.gauge .inner{width:132px;height:132px;border-radius:50%;background:var(--card);display:grid;place-items:center;text-align:center}
+.gauge .num{font-size:42px;font-weight:800;line-height:1}.gauge .lab{font-size:12px;color:var(--mut)}
+.factor{display:grid;grid-template-columns:1fr auto;gap:4px 14px;padding:10px 0;border-bottom:1px solid var(--line)}
+.factor:last-child{border:0}.factor .pts{font-weight:800}.factor .why{color:var(--mut);font-size:14px;grid-column:1/-1}
+.bar{height:8px;background:var(--card2);border-radius:99px;overflow:hidden;grid-column:1/-1}.bar i{display:block;height:100%}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}th{color:var(--mut);font-weight:600}
+.mono{font-family:ui-monospace,Menlo,monospace;font-size:13px;word-break:break-all}
+.flag{padding:2px 9px;border-radius:99px;font-size:12.5px;font-weight:700}
+.f-bad{background:#3a1714;color:#ff8a84}.f-warn{background:#3a2c10;color:#f5c86b}.f-good{background:#10301f;color:#5fe3a5}.f-mut{background:var(--card2);color:var(--mut)}
+canvas{width:100%;height:220px;display:block}
+.err{background:#3a1714;border:1px solid #6b2721;padding:12px;border-radius:10px;margin-top:12px}
+.note{color:var(--mut);font-size:13.5px} footer{color:var(--mut);font-size:13px;margin-top:28px}
+details{margin-top:12px}summary{cursor:pointer;color:var(--mut)}
+h2{margin:0 0 6px;font-size:20px} h3{margin:18px 0 6px}
+.tokenhead{display:flex;gap:14px;align-items:center;flex-wrap:wrap}.tokenhead img{width:52px;height:52px;border-radius:50%}
+@media(max-width:560px){h1{font-size:24px}.gauge{width:140px;height:140px}.gauge .inner{width:108px;height:108px}}
+</style></head><body><div class="wrap">
+<header><div class="logo">📡</div><div>
+<h1>Long-Tail Rug Radar</h1>
+<p class="sub">Paste a Solana mint → CoinGecko on-chain pool data + live Solana RPC checks → a risk score that shows its work.</p>
+</div><span class="badge" id="srcBadge">data: CoinGecko on-chain (GeckoTerminal) + Solana RPC</span></header>
+
+<section class="card">
+<h2>Scan a token</h2>
+<div class="row"><input id="mint" placeholder="Solana token mint address (base58, 32–44 chars)" autocomplete="off" spellcheck="false">
+<button id="scanBtn">Scan</button></div>
+<div class="presets"><span class="note">Try a real long-tail token:</span><span id="presets"></span></div>
+<details><summary>Use my own CoinGecko API key (optional — Analyst / Lite / Demo)</summary>
+<p class="note">With a key, requests go to the CoinGecko API on-chain endpoints (<span class="mono">pro-api.coingecko.com/api/v3/onchain/…</span>, falling back to the Demo host) with your key in the <span class="mono">x-cg-*-api-key</span> header. The key is stored only in your browser's localStorage and sent only to CoinGecko. Without a key, the demo uses CoinGecko's public GeckoTerminal on-chain API (same DEX pool dataset) so judges can run it instantly. For a shared deployment, use <span class="mono">proxy.js</span> in the repo so the key never reaches the browser.</p>
+<div class="row"><input id="cgkey" type="password" placeholder="CoinGecko API key (optional)" autocomplete="off"><button class="ghost" id="saveKey">Save key</button><button class="ghost" id="clearKey">Clear</button></div>
+<p class="note" id="keyState"></p></details>
+<div id="scanErr"></div>
+</section>
+
+<section id="result" hidden>
+<div class="card"><div class="tokenhead" id="tokenHead"></div><div class="grid" id="stats"></div></div>
+
+<div class="card"><h2>Risk score — every point explained</h2>
+<p class="note">0 = boring and deep. 100 = walk away. This is a heuristic over public data, not financial advice and not a guarantee — a low score can still rug, a high score can still moon.</p>
+<div class="scorewrap"><div class="gauge" id="gauge"><div class="inner"><div><div class="num" id="scoreNum">–</div><div class="lab" id="scoreLab">risk / 100</div></div></div></div>
+<div style="flex:1;min-width:280px" id="verdict"></div></div>
+<div id="factors"></div></div>
+
+<div class="card"><h2>Price history (top pool, daily)</h2><canvas id="chart" width="1000" height="220"></canvas><p class="note" id="chartNote"></p></div>
+
+<div class="card"><h2>Top pools (CoinGecko on-chain)</h2><div style="overflow-x:auto"><table id="pools"></table></div></div>
+
+<div class="card"><h2>On-chain security (Solana RPC, read-only)</h2><div id="security"></div>
+<h3>Largest token accounts</h3><div style="overflow-x:auto"><table id="holders"></table></div>
+<p class="note">Caveat: the largest accounts usually include DEX pool vaults and CEX wallets, so concentration is an upper bound, not proof one person controls that share.</p></div>
+</section>
+
+<section class="card"><h2>Wallet view — flag risky holdings (read-only)</h2>
+<p class="note">Paste any Solana wallet address. We list its SPL token holdings via public RPC (no connection, no signature, nothing is sent) and quick-check each mint's CoinGecko liquidity. Click a holding to run the full scan.</p>
+<div class="row"><input id="wallet" placeholder="Solana wallet address" autocomplete="off" spellcheck="false"><button id="walletBtn">Check wallet</button></div>
+<div id="walletErr"></div><div style="overflow-x:auto"><table id="holdings"></table></div>
+</section>
+
+<footer>
+<p>Data by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko API</a> (on-chain DEX data; public fallback via <a href="https://www.geckoterminal.com" target="_blank" rel="noopener">GeckoTerminal</a>, a CoinGecko product) and the Solana public RPC. Built for the Long Tail: CoinGecko API Hackathon on Solana (Superteam Earn). Not financial advice.</p>
+</footer>
+</div>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const RPCS=["https://api.mainnet-beta.solana.com","https://solana-rpc.publicnode.com",
+ "https://rpc.ankr.com/solana","https://solana-mainnet.rpc.extrnode.com"];
+const PRESETS=[
+ ["BONK","DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263"],
+ ["$WIF","EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm"],
+ ["POPCAT","7GCihgDB8fe6KNjn2MYtkzZcRjQy3t9GHdC8uHYmW2hr"],
+ ["BOME","ukHH6c7mMyiWCf1b9pnWe25TSpkDDt3H5pQZgZ74J82"],
+ ["USDC (control)","EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"]];
+const fmt$=v=>{if(v==null||isNaN(v))return"—";v=Number(v);
+  if(v>0&&v<0.01)return"$"+v.toPrecision(3);
+  return"$"+v.toLocaleString(undefined,{maximumFractionDigits:v<100?2:0,notation:v>=1e7?"compact":"standard"})};
+const fmtN=v=>v==null||isNaN(v)?"—":Number(v).toLocaleString(undefined,{maximumFractionDigits:2,notation:Math.abs(v)>=1e7?"compact":"standard"});
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const isAddr=s=>/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(s.trim());
+
+/* ---------- CoinGecko data layer ----------
+   With a user key: CoinGecko API on-chain endpoints (Analyst/Lite = pro host,
+   Demo = api host). Without: CoinGecko's public GeckoTerminal API.
+   Both return the same JSON:API shape, so the rest of the app is identical. */
+function cgKey(){return localStorage.getItem("cg_api_key")||""}
+async function cgGet(path){ // path like /networks/solana/tokens/<mint>
+  const key=cgKey();
+  if(key){
+    for(const [host,hdr] of [["https://pro-api.coingecko.com/api/v3/onchain","x-cg-pro-api-key"],
+                             ["https://api.coingecko.com/api/v3/onchain","x-cg-demo-api-key"]]){
+      try{const r=await fetch(host+path,{headers:{[hdr]:key,accept:"application/json"}});
+        if(r.ok){$("srcBadge").textContent="data: CoinGecko API (your key) + Solana RPC";return await r.json()}}catch(e){}
+    }
+    throw new Error("CoinGecko API rejected the key on both pro and demo hosts — check the key/plan, or clear it to use the public GeckoTerminal fallback.");
+  }
+  const r=await fetch("https://api.geckoterminal.com/api/v2"+path,{headers:{accept:"application/json"}});
+  if(r.status===404)throw new Error("No CoinGecko on-chain data for this mint — it may have no DEX pool yet. That itself is a red flag for a token being marketed as tradeable.");
+  if(!r.ok)throw new Error("CoinGecko/GeckoTerminal request failed (HTTP "+r.status+"). Rate limits on the public tier reset quickly — retry in a minute, or add your own CoinGecko key above.");
+  return await r.json();
+}
+async function rpc(method,params){ // public RPCs rate-limit/block browser origins; try several
+  let last;
+  for(const url of RPCS){
+    try{const r=await fetch(url,{method:"POST",headers:{"content-type":"application/json"},
+      body:JSON.stringify({jsonrpc:"2.0",id:1,method,params})});
+      const j=await r.json();
+      if(!j.error)return j.result;
+      last=new Error("Solana RPC: "+(j.error.message||JSON.stringify(j.error)));
+    }catch(e){last=e}
+  }
+  throw last||new Error("All public Solana RPC endpoints failed");
+}
+
+/* ---------- risk model (transparent, additive, capped) ---------- */
+function scoreToken(d){
+  const F=[];const add=(name,pts,max,why)=>F.push({name,pts:Math.round(pts),max,why});
+  const liq=d.totalReserve, mcap=d.marketCap||d.fdv;
+  add("Liquidity depth", liq==null?15:liq<1e4?25:liq<5e4?19:liq<2.5e5?13:liq<1e6?7:liq<1e7?3:0,25,
+    liq==null?"No reserve data returned.":`Total pool reserves ${fmt$(liq)}. Thin liquidity means a small sell can crater the price — or the LP can be pulled in one transaction.`);
+  const ratio=(liq&&mcap)?liq/mcap:null;
+  add("Liquidity vs market cap", ratio==null?6:ratio<0.01?15:ratio<0.03?11:ratio<0.08?7:ratio<0.2?3:0,15,
+    ratio==null?"Market cap unknown, cannot compare.":`Reserves are ${(ratio*100).toFixed(1)}% of market cap ${fmt$(mcap)}. A huge cap on a puddle of liquidity is the classic long-tail illusion.`);
+  const ageDays=d.topPoolAgeDays;
+  add("Top pool age", ageDays==null?6:ageDays<1?12:ageDays<7?9:ageDays<30?6:ageDays<180?3:0,12,
+    ageDays==null?"Pool creation time unknown.":`Oldest/top pool is ${ageDays<1?"under a day":Math.round(ageDays)+" days"} old. Most rugs happen in the first days.`);
+  const top10=d.top10Pct;
+  add("Holder concentration (top 10 accounts)", top10==null?6:top10>80?15:top10>60?11:top10>40?7:top10>25?3:0,15,
+    top10==null?"Largest-accounts RPC unavailable (rate limit) — scored as unknown, not as safe.":`Top 10 token accounts hold ${top10.toFixed(1)}% of supply (includes pool vaults/CEX, so this is an upper bound).`);
+  add("Mint authority", d.mintAuthority===undefined?4:d.mintAuthority?10:0,10,
+    d.mintAuthority===undefined?"Could not read mint account.":d.mintAuthority?`Mint authority is still active (${d.mintAuthority.slice(0,8)}…) — supply can be inflated at will.`:"Mint authority renounced — supply cannot be inflated.");
+  add("Freeze authority", d.freezeAuthority===undefined?3:d.freezeAuthority?8:0,8,
+    d.freezeAuthority===undefined?"Could not read mint account.":d.freezeAuthority?`Freeze authority is active (${d.freezeAuthority.slice(0,8)}…) — your tokens can be frozen in your wallet.`:"Freeze authority renounced — holdings cannot be frozen.");
+  const dd=d.drawdown30d;
+  add("30-day drawdown (top pool)", dd==null?4:dd>90?10:dd>70?8:dd>50?5:dd>30?3:0,10,
+    dd==null?"No OHLCV history returned.":`Price is ${dd.toFixed(0)}% below its 30-day high. Deep drawdowns mark tokens the market already abandoned — or is mid-rug.`);
+  add("CoinGecko listing", d.coingeckoId?0:5,5,
+    d.coingeckoId?`Listed on CoinGecko as “${d.coingeckoId}” — someone passed basic listing review.`:"Not listed on CoinGecko — no listing review, easier to impersonate a real token with the same ticker.");
+  const total=Math.min(100,F.reduce((s,f)=>s+f.pts,0));
+  return {total,factors:F};
+}
+const band=s=>s<25?["LOW RISK","var(--good)","Deep, established, authorities renounced. Still not “safe” — just fewer visible trapdoors."]
+ :s<50?["MODERATE","#a8d94e","Tradeable-looking, but read the factors below before sizing up."]
+ :s<75?["HIGH RISK","var(--warn)","Several classic rug ingredients are present. Assume you could lose the whole position."]
+ :["EXTREME / LIKELY RUG","var(--bad)","Thin or brand-new liquidity with concentrated supply and/or live authorities. Walking away is a position."];
+
+/* ---------- scan ---------- */
+async function scan(mint){
+  mint=mint.trim();$("scanErr").innerHTML="";
+  if(!isAddr(mint)){$("scanErr").innerHTML='<div class="err">That does not look like a Solana address (base58, 32–44 characters).</div>';return}
+  $("mint").value=mint;$("scanBtn").disabled=true;$("scanBtn").textContent="Scanning…";
+  try{
+    const [tok,pools,info,mintAcct,largest]=await Promise.allSettled([
+      cgGet(`/networks/solana/tokens/${mint}`),
+      cgGet(`/networks/solana/tokens/${mint}/pools?page=1`),
+      cgGet(`/networks/solana/tokens/${mint}/info`),
+      rpc("getAccountInfo",[mint,{encoding:"jsonParsed"}]),
+      rpc("getTokenLargestAccounts",[mint])]);
+    if(tok.status==="rejected")throw tok.reason;
+    const a=tok.value.data.attributes;
+    const poolList=(pools.status==="fulfilled"&&Array.isArray(pools.value.data)?pools.value.data:[]).slice(0,8);
+    const top=poolList[0]?.attributes;
+    let ohlcv=[];
+    if(top){try{const o=await cgGet(`/networks/solana/pools/${top.address}/ohlcv/day?limit=30`);
+      ohlcv=(o.data.attributes.ohlcv_list||[]).slice().reverse()}catch(e){}}
+    const parsed=mintAcct.status==="fulfilled"?mintAcct.value?.value?.data?.parsed?.info:null;
+    let holders=[],top10Pct=null;
+    if(largest.status==="fulfilled"&&parsed?.supply){
+      holders=largest.value.value;const supply=Number(parsed.supply);
+      if(supply>0)top10Pct=holders.slice(0,10).reduce((s,h)=>s+Number(h.amount),0)/supply*100;
+    }
+    const closes=ohlcv.map(c=>c[4]).filter(x=>x>0);
+    const drawdown30d=closes.length>2?(1-closes[closes.length-1]/Math.max(...closes))*100:null;
+    const d={name:a.name,symbol:a.symbol,image:a.image_url,price:Number(a.price_usd),
+      marketCap:Number(a.market_cap_usd)||null,fdv:Number(a.fdv_usd)||null,
+      totalReserve:Number(a.total_reserve_in_usd)||null,vol24:Number(a.volume_usd?.h24)||null,
+      coingeckoId:a.coingecko_coin_id,decimals:a.decimals,
+      topPoolAgeDays:top?.pool_created_at?(Date.now()-Date.parse(top.pool_created_at))/864e5:null,
+      mintAuthority:parsed?parsed.mintAuthority:undefined,
+      freezeAuthority:parsed?parsed.freezeAuthority:undefined,
+      top10Pct,drawdown30d};
+    render(mint,d,poolList,ohlcv,holders,parsed,info.status==="fulfilled"?info.value.data.attributes:null);
+    history.replaceState(null,"","?mint="+mint);
+  }catch(e){$("scanErr").innerHTML='<div class="err">'+esc(e.message)+'</div>'}
+  $("scanBtn").disabled=false;$("scanBtn").textContent="Scan";
+}
+function render(mint,d,pools,ohlcv,holders,parsed,info){
+  $("result").hidden=false;
+  const {total,factors}=scoreToken(d);const [lab,color,verdict]=band(total);
+  $("tokenHead").innerHTML=(d.image?`<img src="${esc(d.image)}" alt="">`:"")+
+    `<div><h2 style="margin:0">${esc(d.name)} <span class="note">(${esc(d.symbol)})</span></h2>
+     <div class="mono">${esc(mint)}</div>
+     <div class="note">${d.coingeckoId?`CoinGecko: <a target="_blank" rel="noopener" href="https://www.coingecko.com/en/coins/${esc(d.coingeckoId)}">${esc(d.coingeckoId)}</a>`:"Not listed on CoinGecko"}
+     · <a target="_blank" rel="noopener" href="https://solscan.io/token/${esc(mint)}">Solscan</a>
+     ${info?.websites?.[0]?` · <a target="_blank" rel="noopener" href="${esc(info.websites[0])}">website</a>`:""}
+     ${info?.twitter_handle?` · <a target="_blank" rel="noopener" href="https://x.com/${esc(info.twitter_handle)}">@${esc(info.twitter_handle)}</a>`:""}</div></div>`;
+  const chg=pools[0]?.attributes?.price_change_percentage?.h24;
+  $("stats").innerHTML=[["Price",fmt$(d.price)],["24h change",chg==null?"—":Number(chg).toFixed(2)+"%"],
+    ["Market cap",fmt$(d.marketCap)],["FDV",fmt$(d.fdv)],["Total liquidity",fmt$(d.totalReserve)],
+    ["24h volume",fmt$(d.vol24)],["Pools shown",pools.length],["Decimals",d.decimals]]
+    .map(([k,v])=>`<div class="stat"><div class="k">${k}</div><div class="v">${esc(v)}</div></div>`).join("");
+  $("gauge").style.background=`conic-gradient(${color} ${total*3.6}deg, var(--card2) 0)`;
+  $("scoreNum").textContent=total;$("scoreNum").style.color=color;$("scoreLab").textContent=lab;
+  $("verdict").innerHTML=`<h3 style="margin-top:0;color:${color}">${lab}</h3><p>${verdict}</p>
+    <p class="note">Score = sum of the factor points below (capped at 100). Unknown data scores mid-range points — absence of evidence is never scored as safety.</p>`;
+  $("factors").innerHTML=factors.map(f=>`<div class="factor"><div><strong>${esc(f.name)}</strong></div>
+    <div class="pts" style="color:${f.pts===0?"var(--good)":f.pts>=f.max*0.6?"var(--bad)":"var(--warn)"}">+${f.pts} / ${f.max}</div>
+    <div class="bar"><i style="width:${f.max?f.pts/f.max*100:0}%;background:${f.pts===0?"var(--good)":f.pts>=f.max*0.6?"var(--bad)":"var(--warn)"}"></i></div>
+    <div class="why">${esc(f.why)}</div></div>`).join("");
+  drawChart(ohlcv);
+  $("pools").innerHTML="<tr><th>Pool</th><th>Price</th><th>Liquidity</th><th>24h vol</th><th>24h txns (buy/sell)</th><th>Created</th></tr>"+
+    (pools.length?pools.map(p=>{const x=p.attributes,t=x.transactions?.h24||{};
+      return `<tr><td>${esc(x.name)}<div class="mono note">${esc(x.address)}</div></td><td>${fmt$(Number(x.base_token_price_usd))}</td>
+      <td>${fmt$(Number(x.reserve_in_usd))}</td><td>${fmt$(Number(x.volume_usd?.h24))}</td>
+      <td>${t.buys??"—"} / ${t.sells??"—"}</td><td>${x.pool_created_at?esc(x.pool_created_at.slice(0,10)):"—"}</td></tr>`}).join("")
+      :'<tr><td colspan="6">No pools returned.</td></tr>');
+  const flag=(bad,txt)=>`<span class="flag ${bad===null?"f-mut":bad?"f-bad":"f-good"}">${txt}</span>`;
+  $("security").innerHTML=`<p>Mint authority: ${flag(d.mintAuthority===undefined?null:!!d.mintAuthority,d.mintAuthority===undefined?"unknown":d.mintAuthority?"ACTIVE — can inflate":"renounced")}
+   &nbsp; Freeze authority: ${flag(d.freezeAuthority===undefined?null:!!d.freezeAuthority,d.freezeAuthority===undefined?"unknown":d.freezeAuthority?"ACTIVE — can freeze you":"renounced")}
+   &nbsp; Supply: <strong>${parsed?fmtN(Number(parsed.supply)/10**parsed.decimals):"—"}</strong></p>`;
+  $("holders").innerHTML="<tr><th>#</th><th>Token account</th><th>Amount</th><th>% supply</th></tr>"+
+    (holders.length?holders.slice(0,10).map((h,i)=>`<tr><td>${i+1}</td><td class="mono">${esc(h.address)}</td>
+      <td>${fmtN(h.uiAmount)}</td><td>${parsed?(Number(h.amount)/Number(parsed.supply)*100).toFixed(2)+"%":"—"}</td></tr>`).join("")
+      :'<tr><td colspan="4">Largest-accounts RPC unavailable right now (public RPC rate limit). Retry the scan.</td></tr>');
+  $("result").scrollIntoView({behavior:"smooth",block:"start"});
+}
+function drawChart(ohlcv){
+  const c=$("chart"),x=c.getContext("2d");x.clearRect(0,0,c.width,c.height);
+  const pts=ohlcv.map(o=>o[4]).filter(v=>v>0);
+  if(pts.length<2){$("chartNote").textContent="Not enough OHLCV history from CoinGecko for this pool.";return}
+  const min=Math.min(...pts),max=Math.max(...pts),pad=18,W=c.width,H=c.height;
+  x.strokeStyle="#243142";x.beginPath();x.moveTo(pad,H-pad);x.lineTo(W-pad,H-pad);x.stroke();
+  x.strokeStyle="#8dc647";x.lineWidth=2.5;x.beginPath();
+  pts.forEach((v,i)=>{const px=pad+i*(W-2*pad)/(pts.length-1),py=H-pad-(v-min)/((max-min)||1)*(H-2*pad);
+    i?x.lineTo(px,py):x.moveTo(px,py)});x.stroke();
+  x.fillStyle="#93a5b8";x.font="13px system-ui";
+  x.fillText("high "+fmt$(max),pad,16);x.fillText("low "+fmt$(min),pad,H-4);
+  $("chartNote").textContent=`${pts.length} daily closes from CoinGecko on-chain OHLCV for the top pool. Latest ${fmt$(pts[pts.length-1])}.`;
+}
+
+/* ---------- wallet view ---------- */
+async function checkWallet(){
+  const w=$("wallet").value.trim();$("walletErr").innerHTML="";$("holdings").innerHTML="";
+  if(!isAddr(w)){$("walletErr").innerHTML='<div class="err">That does not look like a Solana wallet address.</div>';return}
+  $("walletBtn").disabled=true;$("walletBtn").textContent="Reading wallet…";
+  try{
+    const programs=["TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA","TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"];
+    let rows=[];
+    for(const pid of programs){
+      const r=await rpc("getTokenAccountsByOwner",[w,{programId:pid},{encoding:"jsonParsed"}]);
+      for(const acc of r.value){const i=acc.account.data.parsed.info;
+        if(i.tokenAmount.uiAmount>0)rows.push({mint:i.mint,amt:i.tokenAmount.uiAmount})}
+    }
+    rows.sort((a,b)=>b.amt-a.amt);rows=rows.slice(0,25);
+    if(!rows.length){$("holdings").innerHTML='<tr><td>No SPL token holdings with a balance found for this wallet.</td></tr>';return}
+    $("holdings").innerHTML="<tr><th>Mint</th><th>Balance</th><th>CoinGecko liquidity</th><th>Quick flag</th><th></th></tr>"+
+      rows.map((r,i)=>`<tr><td class="mono">${esc(r.mint)}</td><td>${fmtN(r.amt)}</td>
+        <td id="liq${i}">checking…</td><td id="flag${i}"></td>
+        <td><button class="ghost" onclick="scan('${esc(r.mint)}')">Full scan</button></td></tr>`).join("");
+    for(let i=0;i<Math.min(rows.length,10);i++){ // quick-check first 10 to respect public rate limits
+      try{const t=await cgGet(`/networks/solana/tokens/${rows[i].mint}`);
+        const liq=Number(t.data.attributes.total_reserve_in_usd)||0,sym=t.data.attributes.symbol;
+        $("liq"+i).textContent=fmt$(liq)+" ("+sym+")";
+        $("flag"+i).innerHTML=liq<1e4?'<span class="flag f-bad">⚠ illiquid</span>':liq<2.5e5?'<span class="flag f-warn">thin</span>':'<span class="flag f-good">deep</span>';
+      }catch(e){$("liq"+i).textContent="no pool data";$("flag"+i).innerHTML='<span class="flag f-bad">⚠ no DEX pool</span>'}
+    }
+    if(rows.length>10)$("walletErr").innerHTML='<p class="note">Quick-checked the first 10 holdings (public API rate limits); use Full scan on the rest.</p>';
+  }catch(e){$("walletErr").innerHTML='<div class="err">'+esc(e.message)+'</div>'}
+  $("walletBtn").disabled=false;$("walletBtn").textContent="Check wallet";
+}
+
+/* ---------- wiring ---------- */
+$("presets").innerHTML=PRESETS.map(([n,m])=>`<button class="ghost" onclick="scan('${m}')">${n}</button>`).join(" ");
+$("scanBtn").onclick=()=>scan($("mint").value);
+$("mint").addEventListener("keydown",e=>{if(e.key==="Enter")scan($("mint").value)});
+$("walletBtn").onclick=checkWallet;
+$("wallet").addEventListener("keydown",e=>{if(e.key==="Enter")checkWallet()});
+function keyState(){$("keyState").textContent=cgKey()?"A CoinGecko key is saved in this browser — scans use the CoinGecko API.":"No key saved — scans use CoinGecko's public GeckoTerminal on-chain API."}
+$("saveKey").onclick=()=>{const v=$("cgkey").value.trim();if(v){localStorage.setItem("cg_api_key",v);$("cgkey").value="";keyState()}};
+$("clearKey").onclick=()=>{localStorage.removeItem("cg_api_key");keyState()};
+keyState();
+const q=new URLSearchParams(location.search).get("mint");
+scan(q&&isAddr(q)?q:PRESETS[0][1]); // judges land on a live, populated dashboard
+</script></body></html>
